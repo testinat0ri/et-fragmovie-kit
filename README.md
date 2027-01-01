@@ -26,8 +26,15 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 - Windows, ET: Legacy, your demos (`.dm_84`)
 - ffmpeg and ffprobe on PATH
 - Python 3.12: `pip install librosa pillow numpy`
-- [ETL Frag Finder](https://github.com/search?q=ETL-Frag-Finder) command line tool (`etl-frag-cli.exe`)
-- Claude Code (or another agent that can run shell commands and look at images)
+- ETL Frag Finder command line tool (`etl-frag-cli.exe`, shared in the ET: Legacy community)
+- An AI coding agent that runs commands on your own PC and can look at images:
+
+| Agent | Works |
+|---|---|
+| Claude Code in the terminal, the desktop app, VS Code or JetBrains | yes |
+| OpenAI Codex, local (reads `AGENTS.md`) | should work, not tested |
+| Claude Code on the web, Codex cloud | no: they cannot reach your game |
+| Plain Claude or ChatGPT chat | no: they cannot start the game or record |
 - Disk: raw video is about 90 MB per second at 240 fps. Sixty frags is 100 GB or more.
 
 ## Install
