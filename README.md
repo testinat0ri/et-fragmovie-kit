@@ -1,0 +1,55 @@
+# ET fragmovie kit
+
+Make an Enemy Territory: Legacy fragmovie from your own demos, with an AI coding agent (Claude Code) as your editor.
+You answer questions about style, music, frags and freecams. The agent scans your demos, records the frags in a hidden game window, flies freecams that never clip through walls, and cuts everything on the beat.
+
+Made while building the fragmovie "Testi - Bot tier". The kit is the reusable part; the cut of that movie sits in `examples/` as one worked example, not as a template to copy.
+
+## What is in here
+
+| Path | What |
+|---|---|
+| `SKILL.md` | The playbook the agent follows: interview, pipeline, rules that were learned the hard way |
+| `kit/scan.py` | Reads every demo once (via ETL Frag Finder) into a cache of your kills and headshots |
+| `kit/find.py` | Lists frag candidates from the cache: `--min-kills`, `--gap`, `--min-hs`, `--weapons` |
+| `kit/record.py` | Records first person clips and freecam paths with a second, hidden game instance |
+| `kit/entities.py` | Positions of players, rockets, grenades and bombs from a demo: raw material for freecams |
+| `kit/bspnav.py` | Reads the map; tells whether a camera position is inside a wall |
+| `kit/musicmap.py` | Beat grid, bars, drops and quiet parts of a track |
+| `kit/demoparse.py` | .dm_84 demo parser (Python port of the ET: Legacy network code) |
+| `cfg/fragmovie.cfg` | Clean high quality look for recording (no HUD, no voice chat) |
+| `examples/testi_bot_tier/` | Planner and renderer of one finished movie. Paths are hardcoded; read it, do not run it |
+
+## Requirements
+
+- Windows, ET: Legacy, your demos (`.dm_84`)
+- ffmpeg and ffprobe on PATH
+- Python 3.12: `pip install librosa pillow numpy`
+- [ETL Frag Finder](https://github.com/search?q=ETL-Frag-Finder) command line tool (`etl-frag-cli.exe`)
+- Claude Code (or another agent that can run shell commands and look at images)
+- Disk: raw video is about 90 MB per second at 240 fps. Sixty frags is 100 GB or more.
+
+## Install
+
+```
+git clone <this repo> %USERPROFILE%\.claude\skills\fragmovie
+```
+Make a project folder, copy `fragmovie.example.json` into it as `fragmovie.json`, fill in your paths, open Claude Code there and say: "make me a fragmovie".
+
+## What to expect
+
+- The agent asks first: pace, reference movies, screen look, music, which frags count, which freecams you like.
+- You get a list of candidate frags and pick.
+- Recording takes about real time times four; you can keep playing meanwhile.
+- First result is a 30 second test clip. Then the full movie, then rounds of feedback. Plan on several rounds: taste is the hard part, not the tooling.
+
+## Limits
+
+- The planner (which shot goes on which beat) is written per movie by the agent; there is no one-button editor here.
+- The agent cannot hear. Check the sound mix yourself.
+- The game draws no airstrike plane, only the bombs.
+- Demos from old server versions need the old mod pak to play.
+
+## License
+
+GPL-3.0. `kit/demoparse.py` is a port of, and `kit/etlsrc/` is copied from, [ET: Legacy](https://www.etlegacy.com) (GPL-3.0).

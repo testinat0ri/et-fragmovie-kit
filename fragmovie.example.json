@@ -1,0 +1,11 @@
+{
+ "et_home": "C:/Users/you/Documents/ETLegacy",
+ "et_bin": "C:/Program Files/ETLegacy",
+ "demo_roots": [
+  "C:/Users/you/Documents/ETLegacy/legacy/demos"
+ ],
+ "frag_cli": "C:/tools/ETL-Frag-Finder/etl-frag-cli.exe",
+ "work": "C:/Users/you/Documents/my-fragmovie",
+ "width": 1920,
+ "height": 1080
+}
