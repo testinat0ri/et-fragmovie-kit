@@ -105,7 +105,7 @@ def frag(tag, t0, t1):
         rs = named(ln.get((t, k['target'])) or k['targetName'], n); n = ''.join(c for c, _ in rs).strip()
         nm = ''.join(c for c, _ in rs); r = next((x for x in rn if nm.lower().endswith(x.lower())), None)
         cut = len(nm) if given or nm.endswith(' is a bot') else len(nm) - len(r) if r else max(nm.rfind(s) for s in "'|.#~*/]}> -") + 1
-        if not cut:   # tag glued to the nick (RIP_ENDecstasY, nWoCupra): the tag ends where the last colour starts
+        if not cut:   # tag glued to the nick (player, player): the tag ends where the last colour starts
             cut = max([j for j in range(1, len(rs)) if rs[j][1] != rs[j - 1][1]] or [0])
         rs = [(c, vis(col) if j < cut else WHITE) for j, (c, col) in enumerate(rs)]
         me = runs((ln.get((t, d['pov'])) or k['attackerName']).strip()); mn = ''.join(c for c, _ in me); m = re.search(r'testinat0r|tsti', mn, re.I)

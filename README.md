@@ -14,6 +14,7 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 | `kit/find.py` | Lists frag candidates from the cache: `--min-kills`, `--gap`, `--min-hs`, `--weapons` |
 | `kit/record.py` | Records first person clips and freecam paths with a second, hidden game instance |
 | `kit/entities.py` | Positions of players, rockets, grenades and bombs from a demo: raw material for freecams |
+| `kit/names.py` | Looks up who really played each match on gibhub.gg, for the names in the kill feed |
 | `kit/bspnav.py` | Reads the map; tells whether a camera position is inside a wall |
 | `kit/musicmap.py` | Beat grid, bars, drops and quiet parts of a track |
 | `kit/demoparse.py` | .dm_84 demo parser (Python port of the ET: Legacy network code) |

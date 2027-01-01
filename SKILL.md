@@ -61,6 +61,16 @@ py kit/find.py --min-kills 3 --gap 5 # candidates.json + table; flags follow the
 ```
 Show the table. The user's yes covers only the frags they name. Keep the cut in `cut.json` (same fields as candidates). Keep a `RECORDED.md` with what is recorded and what is not.
 
+## Step 2b: names in the kill feed
+
+```
+py kit/names.py cut.json     # gathers: looks up each frag's match on gibhub.gg, pairs worn name with account nick -> names.json
+```
+- Default: the name and tag exactly as worn in that match.
+- A joke or random name (a key bind, a smiley): replace it with the nick of the person who really played, and only if the lookup found them. Show the user every replacement.
+- Opponent without a tag: ask the user which tag; everyone of one team gets the same tag.
+- `?` in the table = not found (public server, old match). Leave as worn or ask. Never invent a name.
+
 ## Step 3: record
 
 ```
