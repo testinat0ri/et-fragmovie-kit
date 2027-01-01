@@ -88,13 +88,17 @@ py kit/record.py pov <name> <YYYY-MM/demo-name> <start_ms> <seconds>   # start 3
 - Leave 2.5 s or more after the last kill; frags that stop on the kill feel cut off.
 - Snow on the floor or odd models = a skin pak the server ran: `py kit/unskin.py <pak>` switches it off and the demo still plays.
 - The recording config draws no HUD at all (`cg_draw2D 0`, works for demos of every server version). Crosshair and kill feed are drawn in the edit.
-- Before the edit, offer a raw reel: all takes in a row with frag id and names burned in. Picking is easier on video than on a table.
+- After recording a frag, add `take` (avi name) and `S0` (server ms where the take starts) to it in `cut.json`.
+- Before the edit, make the raw reel: `py kit/rawreel.py cut.json` = all takes in a row with kill feed, names and frag id burned in. Picking is easier on video than on a table.
 
 ## Step 4: freecams
 
 ```
 py kit/entities.py <demo.dm_84> <name> <from_ms> <to_ms>   # positions of everything, every snapshot
 ```
+`py kit/near.py cut.json` lists where a special cam works: victims close and facing the player (through the victim's eyes), last bullet kill of a 3+ frag (bullet time).
+`py kit/trickjumps.py 4` finds fast runs and trick jumps in all demos: material for an intro or a bridge.
+
 Build the path in Python: one `[x, y, z, pitch, yaw]` per frame, eased (smoothstep), camera looking at a target. Check every frame with `bspnav.BSP(map).free((x, y, z))`; if a frame is in a wall, change the idea, do not nudge through it. Then:
 ```
 py kit/record.py path <campath.json>     # {name, demo, T0, T1, fps, frames}; 480 fps for slow motion, 960 for bullet time
@@ -117,7 +121,7 @@ Write the planner for THIS movie (see `examples/testi_bot_tier/fmv2.py` and `fm3
 - Numbers that held up: run-up before the first kill 1.5 s at most; gaps over 3 s inside a frag get sped up; kill feed readable 1.2 s after the last kill; footage between two kills stretched 0.8x to 1.25x to hit the beat; game sound 0.95, music 0.6 (hit sounds must stay audible).
 - Never sync to a quiet intro: start the track at its build or drop. Leave a track at the end of a phrase with a two bar fade, never mid phrase.
 - Trim every rendered segment to its planned frame count, or the picture creeps off the music over minutes.
-- Kill feed: only the user's own kills, weapon icon from the game pak, names in their game colours as worn at the moment of the kill. Several kills in one blast: no name pop-ups in the middle.
+- Kill feed: `killfeed.lines(demo, t0, t1, names)` draws the png lines (see `rawreel.py` for how to overlay them). Only the user's own kills, weapon icon from the game pak, names in their game colours as worn at the moment of the kill. Several kills in one blast: no name pop-ups in the middle.
 - Camera paths from a player's raw track shake: smooth them (gaussian) and keep a set distance.
 - Not every gap between scenes needs a bridge cam. Pace first.
 

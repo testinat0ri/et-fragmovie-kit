@@ -7,5 +7,6 @@
  "frag_cli": "C:/tools/ETL-Frag-Finder/etl-frag-cli.exe",
  "work": "C:/Users/you/Documents/my-fragmovie",
  "width": 1920,
- "height": 1080
+ "height": 1080,
+ "player": "yournick|yourtag"
 }
