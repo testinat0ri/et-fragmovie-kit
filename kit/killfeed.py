@@ -1,8 +1,8 @@
 """killfeed.py: draw your kills as kill feed lines (you, weapon icon, victim) in the game's own name colours.
 The recording has no HUD, so the feed is drawn in the edit. Names are read at the moment of the kill (players rename mid match).
 usage: py killfeed.py <demo.dm_84> <from_ms> <to_ms>    -> png per kill in <work>/clips, printed as json
-import: lines(demo, t0, t1, names=None) -> [{t, png, W, mid, Wm, name, w}]   png = feed line, mid = victim only (for a pop-up in the middle)
-Config (fragmovie.json, optional): "font", "mod_pk3" (pak with icons/iconw_*.tga; default newest legacy_v*.pk3), "player" (regex of your nick: stays white)."""
+import: lines(demo, t0, t1, names=None, style='icon') -> [{t, png, W, mid, Wm, name, w}]   png = feed line, mid = victim only (for a pop-up in the middle)
+Config (fragmovie.json, optional): "feed" ("icon" or "text", used by rawreel), "font", "mod_pk3" (pak with icons/iconw_*.tga; default newest legacy_v*.pk3), "player" (regex of your nick: stays white)."""
 import glob, json, os, re, subprocess, sys, zipfile
 from PIL import Image, ImageDraw, ImageFont
 from config import C, BIN, WORK
@@ -94,9 +94,10 @@ def named(worn, n):
     if p >= 3 or (p and any(not ch.isalnum() for ch in n[:p])): return rs[:p] + [(c, WHITE) for c in n[p:]]
     return [(c, WHITE) for c in n]
 
-def lines(demo, t0, t1, names=None):
+def lines(demo, t0, t1, names=None, style='icon'):
     """your kills between t0 and t1 (server ms). names: one name per kill to show instead of the worn one (may hold ^ colour codes).
-    Look: clan tag in its game colours, nick white, no outline."""
+    Look: clan tag in its game colours, nick white, no outline.
+    style 'icon': you, weapon icon, victim. style 'text': the game's own message, "victim was killed by you's MP40." and "You killed victim" in the middle."""
     d = entry(demo); pov = d['pov']; base = os.path.basename(demo.replace('\\', '/')).rsplit('.', 1)[0]
     kills = sorted([k for k in d['kills'] if k['attacker'] == pov and k['target'] != pov and not k.get('teamKill') and t0 - 50 <= k['serverTimeMs'] <= t1 + 50], key=lambda k: k['serverTimeMs'])
     if not names or len(names) != len(kills): names = [k['targetName'].strip() for k in kills]
@@ -112,8 +113,11 @@ def lines(demo, t0, t1, names=None):
         me = runs((ln.get((t, pov)) or k['attackerName']).strip()); mn = ''.join(c for c, _ in me); m = re.search(C['player'], mn, re.I) if C.get('player') else None
         me = [(c, WHITE if m and m.start() <= j < m.end() else vis(col)) for j, (c, col) in enumerate(me)]
         ic = icon(k['weaponName']) or [(c, GREY) for c in ' [%s] ' % k['weaponName']]
-        p = os.path.join(CL, '_k_%s_%d_%d.png' % (base, t0, i)); W = draw([me, ic, rs], p)
-        q = os.path.join(CL, '_m_%s_%d_%d.png' % (base, t0, i)); Wm = draw([rs], q)
+        p = os.path.join(CL, '_k_%s_%d_%d.png' % (base, t0, i)); q = os.path.join(CL, '_m_%s_%d_%d.png' % (base, t0, i)); txt = lambda s: [(c, WHITE) for c in s]
+        if style == 'text':
+            wn = {'Airstrike Marker': 'air strike', 'Binoculars': 'artillery', 'None': ''}.get(k['weaponName'], k['weaponName'])
+            W = draw([rs, txt(' was killed by '), me, txt(("'s " + wn if wn else '') + '.')], p); Wm = draw([txt('You killed '), rs], q)
+        else: W = draw([me, ic, rs], p); Wm = draw([rs], q)
         out.append({'t': t, 'png': p, 'W': W, 'mid': q, 'Wm': Wm, 'name': nm.strip(), 'w': k['weaponName']})
     return out
 

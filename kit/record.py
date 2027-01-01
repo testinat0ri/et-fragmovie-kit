@@ -1,7 +1,7 @@
 """record.py: record clips from ET: Legacy demos with a second, hidden game instance.
 usage:
   py record.py pov  <name> <demo> <start_ms> <seconds> [fps]    first person, e.g. demo = 2025-01/2025-01-26-223934-sw_goldrush_te
-  py record.py path <campath.json>                              freecam: {name, demo, T0, T1, fps, frames: [[x, y, z, pitch, yaw], ...]}
+  py record.py path <campath.json>                              freecam: {name, demo, T0, T1, fps, frames: [[x, y, z, pitch, yaw, roll, fov], ...]}   (roll and fov optional)
 Output: <et_home>/legacy/videos/<name>.avi (motion JPEG; ET splits at 2 GB into .avi_, .avi__: join with ffmpeg concat).
 Only the instance started here (command line holds fmtest.cfg) is ever moved or killed, never a normal game session."""
 import json, os, re, shutil, subprocess, sys, time
@@ -56,12 +56,12 @@ def pov(name, demo, start_ms, seconds, fps=240):
 def path(name, demo, T0, T1, fps, fr):
     """fr: one [x, y, z, pitch, yaw] per frame. Check it with bspnav.BSP(map).free() first: the game lets a camera fly through walls."""
     fc = os.path.join(LEG, 'fc'); shutil.rmtree(fc, ignore_errors=True); os.makedirs(fc); per = 80   # a cfg file has a size limit: chain files of 80 frames
-    line = lambda p: 'freecamsetpos %.1f %.1f %.1f %.2f %.2f 0\n' % tuple(p[:5])
+    line = lambda p: ('cg_fov %.1f\n' % p[6] if len(p) > 6 else '') + 'freecamsetpos %.1f %.1f %.1f %.2f %.2f %.2f\n' % (tuple(p[:5]) + (p[5] if len(p) > 5 else 0,))   # roll banks the camera, fov zooms
     for c in range(0, len(fr), per):
         s = ('video %s\n' % name if c == 0 else '') + ''.join(line(p) + 'wait 2\n' for p in fr[c:c + per])
         s += 'exec fc/p%d.cfg\n' % (c // per + 1) if c + per < len(fr) else 'stopvideo\nwait 10\nquit\n'
         open(os.path.join(fc, 'p%d.cfg' % (c // per)), 'w').write(s)
-    open(CFG, 'w').write('// fmtest.cfg: moving freecam\n' + HEAD % fps + 'set activeAction "seekservertime %d; freecam; %s; exec fc/p0.cfg"\ndemo %s\n' % (round(T0), line(fr[0]).strip(), demo))
+    open(CFG, 'w').write('// fmtest.cfg: moving freecam\n' + HEAD % fps + 'set activeAction "seekservertime %d; freecam; %s; exec fc/p0.cfg"\ndemo %s\n' % (round(T0), line(fr[0][:6]).strip(), demo))
     avi = os.path.join(VID, name + '.avi')
     if os.path.exists(avi): os.remove(avi)
     err = run(90 + len(fr) * 0.12)

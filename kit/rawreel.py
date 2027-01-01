@@ -8,6 +8,7 @@ import json, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 from config import C, VID, WORK
 import killfeed as kf
+from join import join
 CL = kf.CL; LAB = ImageFont.truetype(C.get('font', r'C:\Windows\Fonts\consolab.ttf'), 20); XH = kf.crosshair()
 probe = lambda f, e: subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', e, '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.strip().split('\n')[0].strip(',')
 
@@ -17,7 +18,7 @@ if __name__ == '__main__':
     for m in json.load(open(src, encoding='utf-8')):
         if not m.get('take') or (only and m['id'] not in only): continue
         avi = os.path.join(VID, m['take'] + '.avi'); fps = m.get('fps', 240); length = int(probe(avi, 'stream=nb_frames') or 0) / fps
-        out = os.path.join(CL, '_raw_%s_%d.mp4' % (m['id'], m['t0'])); kills = kf.lines(m['demo'], m['t0'], m['t1'], m.get('names'))
+        out = os.path.join(CL, '_raw_%s_%d.mp4' % (m['id'], m['t0'])); kills = kf.lines(m['demo'], m['t0'], m['t1'], m.get('names'), C.get('feed', 'icon'))
         pre = m.get('pre', 7000 if 'irstrike' in m.get('weapons', '') or 'inocular' in m.get('weapons', '') else 2500)
         a = max(m['S0'] + 300, (kills[0]['t'] if kills else m['t0']) - pre); b = (kills[-1]['t'] if kills else m['t1']) + 2500    # the first frames of a take are the limbo map
         tl = m.get('tail'); seam = tl['S0'] + 1500 if tl and b > tl['S0'] + 1500 else None
@@ -45,7 +46,6 @@ if __name__ == '__main__':
         D = float(probe(out, 'format=duration') or D)
         segs.append(out); toc.append('%d:%02d %s' % (pos // 60, pos % 60, label)); pos += D; print(toc[-1], '%.1fs' % D, flush=True)
     assert segs, 'no frag in %s has a take yet' % src
-    lst = os.path.join(CL, '_raw_list.txt'); open(lst, 'w').write(''.join("file '%s'\n" % s.replace('\\', '/') for s in segs))
     reel = os.path.join(CL, 'raw_all_frags.mp4' if not only else 'raw_test.mp4')
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', reel], check=True)
+    join(segs, reel)   # not concat by copy: that shifts the picture a little at every cut
     open(reel[:-4] + '.txt', 'w', encoding='utf-8').write('\n'.join(toc) + '\n'); print('OUT', reel, '%.0f s' % pos)

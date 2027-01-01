@@ -33,7 +33,7 @@ q60 = lambda x: round(x * 60) / 60   # a segment is a whole number of frames: ad
 GAP = 3500; PZ = 1946660; LAST = 'F001'
 AIR = ('Airstrike Marker', 'Binoculars'); EXPL = ('GPG40', 'M7', 'Axis Grenade', 'Allied Grenade')
 
-NFF_BARS = int(os.environ.get('NFF_BARS', 118)); HALO_BAR = os.environ.get('HALO_BAR', ''); JIN = int(os.environ.get('JIN', 0)); JOUT = int(os.environ.get('JOUT', 62)); HALO_SEC = float(os.environ.get('HALO_SEC', 95)); OUTRO = float(os.environ.get('OUTRO', 3.0))
+NFF_BARS = int(os.environ.get('NFF_BARS', 118)); HALO_BAR = os.environ.get('HALO_BAR', ''); JIN = int(os.environ.get('JIN', 0)); JOUT = int(os.environ.get('JOUT', 78)); HALO_SEC = float(os.environ.get('HALO_SEC', 95)); OUTRO = float(os.environ.get('OUTRO', 3.0))
 # ---- music: track, from, to (seconds in the track). The next track takes over at the first cut after "to"; the last one is entered so that it ends with the movie
 MUS = {n: json.load(open(os.path.join(F, 'music', 'yt', n + '.map.json'))) for n in ('nothing_for_free', 'journey', 'halo')}
 J = MUS['journey']; jbar = lambda k: J['bar0'] + 4 * k * J['per']; J['drops'] = [jbar(11), jbar(19), jbar(44)]   # breathe. - Journey (99 bpm): full band in at bar 11, back in after one-bar breaks at 19 and 44, breakdown from bar 52
@@ -136,7 +136,9 @@ def lay_shot(s, pos, anc_at=None, floor=None):
             elif kt == kts[-1] and len(s['kk']) >= 3 and s.get('tail', 0) >= 1000: shk.append((tgt, 9))
         if slow: ps, po = warp[-1]; warp.append((ps + 0.2, po + 0.2 / SLOW))
         ps, po = warp[-1]; end = nb(pos + po + max(0.25, s['tail'] / 1000 - (0.2 if slow else 0)) - 0.15) - pos   # cut on a beat
-        b = min(a + (ps + end - po) * 1000, endT); warp.append(((b - a) / 1000, po + (b - a) / 1000 - ps))
+        b = min(a + (ps + end - po) * 1000, endT)
+        if s.get('fixb') and a + ps * 1000 + 250 < s['fixb'] <= endT: b = s['fixb']   # a fly-out cam was recorded from exactly this moment
+        warp.append(((b - a) / 1000, po + (b - a) / 1000 - ps))
     else:
         b = min(last + s['tail'], endT); D0 = (b - a) / 1000 / sp
         if s['id'] != 'ride': shk = [((t_ - a) / 1000 / sp, amp) for t_, amp in {x['t']: 22 if x.get('w') in SPAMW else 9 for x in g}.items() if a < t_ <= b]
@@ -144,19 +146,25 @@ def lay_shot(s, pos, anc_at=None, floor=None):
             c1 = nb(pos + D0 + 0.1) - pos; c2 = c1 + 2 * PER; hold = nb(pos + c2 + 3 * PER - 0.05) - pos - D0; notes = ((N1, c1), (N2, c2)); hits += [pos, pos + c1, pos + c2]
         else: hold = max(0.0, nb(pos + D0 - 0.05) - pos - D0)   # short freeze so the cut still lands on a beat
     D = (warp[-1][1] if warp else (b - a) / 1000 / sp) + hold
-    job = dict(avi=s['avi'], S0=s['S0'], a=a, b=b, kills=s['kk'], speed=sp, pov=s.get('pov', True), fps=s.get('fps', 240), hold=hold, notes=notes, warp=warp, vol=s.get('vol', 1.0), cutin=0.45, shake=tuple(shk))
+    job = dict(avi=s['avi'], S0=s['S0'], a=a, b=b, kills=s['kk'], speed=sp, pov=s.get('pov', True), fps=s.get('fps', 240), hold=hold, notes=notes, warp=warp, vol=s.get('vol', 1.0), cutin=0.45, shake=tuple(shk), tilt=(3.0 if len(s['avi']) % 2 else -3.0) if s['id'] == 'cam' and not s.get('caption') else 0.0)
     lost = [x['name'] for x in g if not (a < x['t'] <= b)] if s['kk'] else []
     txt = '%-6s %-44s len %5.2f kills %d | off beat: %s%s' % (s['id'], s['avi'][:44], D, len(g) - len(lost) if s['kk'] else 0, ' '.join('%+.2f' % (h - nr(HALFS, h)) for h in hits), '  !! LOST %s' % lost if lost else '') + '  src %d-%d' % (a, b)
     return job, D, b, txt
 
 META = {os.path.basename(f)[9:-5]: json.load(open(f)) for f in glob.glob(os.path.join(CL, '_cammeta_*.json'))}   # recorded cam takes: [T0, E, P0, C, mode]
 have = lambda name: name in META and name not in SKIP and os.path.exists(os.path.join(VID, name + '.avi'))
+def _fly(j):   # the camera starts/ends in his eyes, where his own head model fills the picture: keep only the part more than 36 units away
+    P = j['frames']; ref = P[-1] if j['name'].startswith('fi_') else P[0]; far = [i for i, p in enumerate(P) if math.dist(p[:3], ref[:3]) >= 36]
+    if not far: return None
+    return (j['T0'], j['T0'] + max(far) * 1000.0 / j['fps']) if j['name'].startswith('fi_') else (j['T0'] + min(far) * 1000.0 / j['fps'], j['T1'])
+FLY = {k: t for k, t in ((os.path.basename(f)[4:-5], _fly(json.load(open(f)))) for f in glob.glob(os.path.join(CL, '_cp_f[io]_*.json')) if os.path.exists(os.path.join(VID, os.path.basename(f)[4:-5] + '.avi'))) if t and t[1] - t[0] >= 900}   # Requiem-style cams (Testi 01-01): fi = flies along his own path towards his eyes, fo = leaves his eyes after the last kill
 PRECAM = {(4115475, 2): ('fc_dec_prone', 4122500, 4122850, 4125250), (2698940, 0): ('px_v2698940', 2697440, 2697490, 2698880, 2698250)}   # adlernest: through the eyes of the man he kills with the colt, 170 units away
 PRECAP = {'fc_dec_prone': ((cap('_c1.png', 'Where the hell is the rifle?'), 0.25, 1.2), (cap('_c2.png', 'Did he become invisible?'), 1.2))}   # Testi 01-01
 def lay_frag(m, pos, anc_at=None, bridge=None, nocam=False):
     """all shots of a frag from movie time pos. bridge = (A, source time where A ended): a freecam flies from there into this frag. Pure: returns entries, new pos, source end."""
     ent = []; prevb = None; prevpov = None
-    for idx, s in enumerate([dict(x, tail=1000) if nocam and gi_ == 0 and m['t0'] == PZ else x for gi_, x in enumerate(shots_of(m)) if not (nocam and x['id'] in ('cam', 'ride'))]):   # nocam: loud music, no replay (Testi 12-31)
+    SH = [dict(x, tail=1000) if nocam and gi_ == 0 and m['t0'] == PZ else x for gi_, x in enumerate(shots_of(m)) if not (nocam and x['id'] in ('cam', 'ride'))]
+    for idx, s in enumerate(SH):   # nocam: loud music, no replay (Testi 12-31)
         anc = s['grp'][0]['t']; pov = s.get('pov', True)
         def into(Dc):   # source time where this shot starts when a cam of Dc seconds runs first
             return max(s['S0'] + 300, anc - (nb(pos + Dc + s.get('lead', 1.1), (1, 3)) - pos - Dc) * 1000)
@@ -192,7 +200,19 @@ def lay_frag(m, pos, anc_at=None, bridge=None, nocam=False):
             Ds = (pc[3] - pc[2]) / 1000; Dc = max(2, round(Ds / PER)) * PER
             ent.append(dict(pos=pos, D=q60(Dc), cam=None, job=dict(avi=pc[0], S0=pc[1], a=pc[2], b=pc[3], kills=s['kk'][:-len(s['grp'])] or (), allpre=True, speed=1.0, pov=False, fps=240, warp=[(0.0, 0.0), (Ds, Dc)], vol=0.6, cutin=0.45, notes=PRECAP.get(pc[0], ())), txt='precam %-44s len %5.2f' % (pc[0], Dc)))
             pos += q60(Dc); s = dict(s, fixed=pc[4] if len(pc) > 4 else pc[3])
+        fi = FLY.get('fi_' + m['id']); fin = False
+        if idx == 0 and pov and not ent and anc_at is None and 'fixed' not in s and fi and s['S0'] + 300 <= fi[1] < anc - 200:   # fly-in: the take as recorded, its last 1.5 s, landing in his eyes where the shot starts
+            Ds = min(1.5, (fi[1] - fi[0] - 60) / 1000); Dc = max(3, round(Ds / PER)) * PER; fin = True
+            ent.append(dict(pos=pos, D=q60(Dc), cam=None, job=dict(avi='fi_' + m['id'], S0=fi[0], a=fi[1] - Ds * 1000, b=fi[1], kills=(), speed=1.0, pov=False, fps=240, warp=[(0.0, 0.0), (Ds, Dc)], vol=0.5, cutin=0.45), txt='flyin  %-44s len %5.2f' % ('fi_' + m['id'], Dc)))
+            pos += q60(Dc); s = dict(s, fixed=fi[1])
+        fo = FLY.get('fo_' + m['id']) if idx == len(SH) - 1 and pov else None
+        if fo: s = dict(s, fixb=fo[0])
         job, D, b, txt = lay_shot(s, pos, anc_at if idx == 0 else None, floor=prevb if idx and prevpov else None)
+        if fin: job['cutin'] = 0.0   # no flash on the landing: the cam IS the way in
+        if fo and abs(b - fo[0]) < 1:   # fly-out: the camera leaves his eyes and falls back along the way he came
+            ent.append(dict(pos=pos, D=q60(D), job=job, txt=txt, cam=None)); pos += q60(D)
+            Ds = (fo[1] - fo[0] - 50) / 1000; Dc = nb(pos + Ds) - pos; Dc = Dc if 0.8 <= Ds / Dc <= 1.3 else Ds
+            job = dict(avi='fo_' + m['id'], S0=fo[0], a=fo[0] + 50, b=fo[1], kills=s['kk'], allpre=True, speed=1.0, pov=False, fps=240, warp=[(0.0, 0.0), (Ds, Dc)], vol=0.5, cutin=0.0); D = Dc; txt = 'flyout %-44s len %5.2f' % ('fo_' + m['id'], Dc); pov = False
         ent.append(dict(pos=pos, D=q60(D), job=job, txt=txt, cam=None)); pos += q60(D)
         if pov: prevb = b
         prevpov = pov
@@ -376,8 +396,9 @@ for n_, ((name, frm, t), e) in enumerate(zip(sections, ends)):   # each track fa
     mf.append('[%d:a]aresample=48000,atrim=%.4f:%.4f,asetpts=PTS-STARTPTS,afade=in:d=%.2f%s,adelay=%d:all=1[s%d]' % (n_, frm, frm + d + ov, 0.6 if n_ == 0 else 0.04, ',afade=out:st=%.4f:d=%.4f' % (d, ov) if ov else '', round(t * 1000), n_))
 mw = os.path.join(CL, '_music.wav')
 subprocess.run(['ffmpeg', '-y', '-v', 'error', *mi, '-filter_complex', ';'.join(mf) + ';' + ''.join('[s%d]' % k for k in range(len(sections))) + 'amix=inputs=%d:normalize=0:duration=longest[m]' % len(sections), '-map', '[m]', mw], check=True)
-n = len(files); lst = os.path.join(CL, '_concat.txt'); open(lst, 'w').write(''.join("file '%s'\n" % f.replace('\\', '/') for f in files)); joined = os.path.join(CL, '_joined.mp4')
-subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', joined], check=True)   # same encoder settings in every segment: join without a second encode
-fc = '[0:a]volume=0.95[g];[1:a]volume=0.55,afade=out:st=%.3f:d=0.8[m];[g][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]' % (pos - 0.8)
-r = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', joined, '-i', mw, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-movflags', 'faststart', OUT], capture_output=True, text=True)
+n = len(files); lst = os.path.join(CL, '_concat.txt'); open(lst, 'w').write(''.join("file '%s'\nduration %.6f\n" % (f.replace('\\', '/'), nframes(f) / 60) for f in files)); joined = os.path.join(CL, '_joined.mp4')
+subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-an', '-c', 'copy', joined], check=True)   # same encoder settings in every segment: join without a second encode. Picture only, each file at exactly frames/60: with the sound streams in, every cut pushed the picture 1.7 ms later than the game sound and music (0.28 s by the end, Testi 01-01: out of sync from 5:49)
+gw = game_wav(files, os.path.join(CL, '_game.wav'))
+fc = '[2:a]volume=0.95[g];[1:a]volume=0.55,afade=out:st=%.3f:d=0.8[m];[g][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]' % (pos - 0.8)
+r = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', joined, '-i', mw, '-i', gw, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-movflags', 'faststart', OUT], capture_output=True, text=True)
 print(r.returncode, r.stderr[-800:]); print('OUT', OUT)

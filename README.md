@@ -16,7 +16,9 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 | `kit/entities.py` | Positions of players, rockets, grenades and bombs from a demo: raw material for freecams |
 | `kit/names.py` | Looks up who really played each match on gibhub.gg, for the names in the kill feed |
 | `kit/bspnav.py` | Reads the map; tells whether a camera position is inside a wall |
-| `kit/killfeed.py` | Draws your kills as kill feed lines: weapon icon, names in their game colours |
+| `kit/flycams.py` | Ready-made cams: fly into the player's view, fly out of it, low ground view of a blast |
+| `kit/killfeed.py` | Draws your kills as kill feed lines: weapon icon or the game's own kill text, names in their game colours |
+| `kit/join.py` | Joins rendered segments without the picture drifting off the sound |
 | `kit/rawreel.py` | Review reel of every recorded frag with kill feed and frag id, before any editing |
 | `kit/near.py` | Distance and facing per kill: where a victim view or bullet time cam works |
 | `kit/trickjumps.py` | Finds fast runs and trick jumps in your demos |

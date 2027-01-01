@@ -105,14 +105,15 @@ def frag(tag, t0, t1):
         rs = named(ln.get((t, k['target'])) or k['targetName'], n); n = ''.join(c for c, _ in rs).strip()
         nm = ''.join(c for c, _ in rs); r = next((x for x in rn if nm.lower().endswith(x.lower())), None)
         cut = len(nm) if given or nm.endswith(' is a bot') else len(nm) - len(r) if r else max(nm.rfind(s) for s in "'|.#~*/]}> -") + 1
-        if not cut:   # tag glued to the nick (player, player): the tag ends where the last colour starts
+        if not cut:   # tag glued to the nick (RIP_ENDecstasY, nWoCupra): the tag ends where the last colour starts
             cut = max([j for j in range(1, len(rs)) if rs[j][1] != rs[j - 1][1]] or [0])
         rs = [(c, vis(col) if j < cut else WHITE) for j, (c, col) in enumerate(rs)]
         me = runs((ln.get((t, d['pov'])) or k['attackerName']).strip()); mn = ''.join(c for c, _ in me); m = re.search(r'testinat0r|tsti', mn, re.I)
         me = [(c, WHITE if m and m.start() <= j < m.end() else vis(col)) for j, (c, col) in enumerate(me)]
         p = os.path.join(CL, '_k_%s_%d_%d.png' % (tag, t0, i));   # t0 in the name: two frags of one demo overwrote each other's feed lines (radar 6-man showed the 4-man's kills)
-        W = draw([me, icon(k['weaponName']), rs], p)
-        q = os.path.join(CL, '_m_%s_%d_%d.png' % (tag, t0, i)); Wm = draw([rs], q)
+        wn = {'Airstrike Marker': 'air strike', 'Binoculars': 'artillery', 'None': ''}.get(k['weaponName'], k['weaponName'])   # Testi 01-01: the original ET kill message, no weapon icon
+        W = draw([rs, [(c, WHITE) for c in ' was killed by '], me, [(c, WHITE) for c in ("'s " + wn if wn else '') + '.']], p)
+        q = os.path.join(CL, '_m_%s_%d_%d.png' % (tag, t0, i)); Wm = draw([[(c, WHITE) for c in 'You killed '], rs], q)
         out.append({'t': t, 'png': p, 'W': W, 'mid': q, 'Wm': Wm, 'name': n, 'w': k['weaponName']})
     return out
 
@@ -124,7 +125,19 @@ MID = 2.0
 PUNCH = 0.045; FLASH = 0.07   # Testi 12-30 'i dont see too much of the syncing': every kill gets a short zoom punch + flash, so the beat is seen as well as heard
 
 import math
-def segment(i, avi, S0, a, b, kills, speed=1.0, pov=True, allpre=False, fps=240, hold=0.0, notes=(), warp=None, carry=(), vol=1.0, flash0=False, cutin=0.0, cutout=0.0, pulse=(), shake=()):
+def game_wav(files, out):
+    """game sound of all segments as ONE pcm track: each segment's sound cut/padded to exactly its picture length.
+    Joining the aac streams by copy left a 21 ms hole at every cut (Testi 01-01: 'mutes for 1 millisecond')."""
+    import wave, numpy as np
+    w = wave.open(out, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); t = 0.0; done = 0
+    for f in files:
+        t += float(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.split()[0])
+        x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-vn', '-ac', '2', '-ar', '48000', '-f', 's16le', '-'], capture_output=True).stdout, dtype=np.int16).reshape(-1, 2)
+        n = round(t * 48000) - done; x = x[:n] if len(x) >= n else np.concatenate([x, np.repeat(x[-1:] if len(x) else np.zeros((1, 2), np.int16), n - len(x), axis=0)])
+        w.writeframes(x.tobytes()); done += n
+    w.close(); return out
+
+def segment(i, avi, S0, a, b, kills, speed=1.0, pov=True, allpre=False, fps=240, hold=0.0, notes=(), warp=None, carry=(), vol=1.0, flash0=False, cutin=0.0, cutout=0.0, pulse=(), shake=(), tilt=0.0):
     """source window [a, b] ms servertime of raw clip avi (which starts at S0) -> seg_i.mp4
     warp: [(source s, output s)] keypoints from the window start; footage and game sound are stretched piecewise between them"""
     out = os.path.join(CL, '_seg%02d.mp4' % i); n = max(1, round(fps / 60 * speed))   # blend n source frames -> 60 fps at this speed
@@ -154,6 +167,7 @@ def segment(i, avi, S0, a, b, kills, speed=1.0, pov=True, allpre=False, fps=240,
     if shake:   # the picture jolts on a blast, or on the kill that ends a spree (Testi 01-01: not on every kill, frags must stay readable)
         sx = lambda ph: '+'.join('%d*sin(95*(t-%.3f)+%s)*exp(-8*(t-%.3f))*gte(t,%.3f)' % (amp, t_, ph, t_, t_) for t_, amp in shake)
         punch += ",crop=w=iw-64:h=ih-64:x='32+%s':y='32+%s',scale=1920:1080:flags=bicubic" % (sx('0'), sx('1.3'))
+    if tilt: punch += ",rotate='%.4f*(t/%.3f-0.5)':ow=iw:oh=ih,crop=iw*0.88:ih*0.88,scale=1920:1080:flags=bicubic" % (math.radians(2 * tilt), D + hold)   # slow dutch tilt over a cam shot (Testi 01-01, after Requiem)
     fc = ['[0:v]%stmix=frames=%d,framestep=%d,setpts=N/60/TB,%s%s%s[v0]' % (pre, n, n, GRADE, pad, punch)]; cur = 'v0'
     if flash0: fc[0] = fc[0][:-4] + ',fade=t=in:st=0:d=0.22:color=white[v0]'   # cut in with a white flash (intro)
     if pov:
@@ -182,7 +196,17 @@ def segment(i, avi, S0, a, b, kills, speed=1.0, pov=True, allpre=False, fps=240,
     if warp:
         m = len(warp) - 1; ap = ['[0:a]asplit=%d%s' % (m, ''.join('[x%d]' % j for j in range(m)))]
         for j, ((s0, o0), (s1, o1)) in enumerate(zip(warp, warp[1:])):
-            ap.append('[x%d]atrim=%.4f:%.4f,asetpts=PTS-STARTPTS,%s[y%d]' % (j, s0, s1, (lambda x: 'atempo=%.5f' % x if x >= 0.7 else 'apad=whole_dur=%.4f,atrim=0:%.4f' % (o1 - o0, o1 - o0))((s1 - s0) / (o1 - o0)), j))   # slower than 0.7x: sound at real speed, then silence (never stretched: it ruins the music, Testi 01-01)
+            r_ = (s1 - s0) / (o1 - o0); L_ = o1 - o0; pr = min(0.08, s0)   # atempo swallows its first ~30 ms: feed it 80 ms extra on both sides and cut that off after (Testi 01-01: sound dropped out for a moment at every speed change)
+            spam_ = any(any(w in k.get('w', '') for w in ('Panzer', 'Bazooka', 'GPG40', 'M7', 'Grenade', 'Airstrike', 'Binoc', 'Mortar', 'Artillery', 'Dynamite', 'Landmine', 'Satchel')) for k in kills)
+            if r_ >= 0.7 or not spam_:   # bullet frags: the sound stretches with the picture, every hit on its frame. Only blasts are never stretched (Testi 01-01: "ik wilde alleen niet rekken met spam kills")
+                tp_ = []; q_ = r_
+                while q_ < 0.5: tp_.append('atempo=0.5'); q_ /= 0.5
+                tp_.append('atempo=%.5f' % q_)
+                ap.append('[x%d]atrim=%.4f:%.4f,asetpts=PTS-STARTPTS,%s,atrim=start=%.4f,asetpts=PTS-STARTPTS,apad=whole_dur=%.4f,atrim=0:%.4f[y%d]' % (j, s0 - pr, s1 + 0.08, ','.join(tp_), pr / r_, L_, L_, j))
+            else:   # a blast slower than 0.7x: never stretched (it ruins the music) and never run on past s1 (the next piece plays that again: two hit sounds for one hit, Testi 01-01). First half of the real sound at the start (the hit that opens the piece), second half at the end (the shot into the next hit), quiet in between
+                h_ = (s1 - s0) / 2
+                ap.append('[x%d]asplit=2[xa%d][xb%d];[xa%d]atrim=%.4f:%.4f,asetpts=PTS-STARTPTS,afade=out:st=%.4f:d=0.04,apad=whole_dur=%.4f,atrim=0:%.4f[ya%d];[xb%d]atrim=%.4f:%.4f,asetpts=PTS-STARTPTS,afade=in:st=0:d=0.04[yb%d];[ya%d][yb%d]concat=n=2:v=0:a=1,apad=whole_dur=%.4f,atrim=0:%.4f[y%d]'
+                          % (j, j, j, j, s0, s0 + h_, max(0.0, h_ - 0.04), L_ - h_, L_ - h_, j, j, s1 - h_, s1, j, j, j, L_, L_, j))
         afc = ';'.join(ap) + ';' + ''.join('[y%d]' % j for j in range(m)) + 'concat=n=%d:v=0:a=1,aresample=48000,apad[au]' % m
     else:
         tempo = {1.0: '', 0.5: 'atempo=0.5,', 0.25: 'atempo=0.5,atempo=0.5,'}.get(speed) if speed <= 1 else 'atempo=2.0,' * int(math.log2(speed)) + 'atempo=%.4f,' % (speed / 2 ** int(math.log2(speed)))

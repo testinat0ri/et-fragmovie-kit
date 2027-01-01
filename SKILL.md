@@ -30,7 +30,7 @@ Ask in rounds of at most four questions; use a multiple-choice question tool whe
 **Style**
 - Pace: nonstop fast montage / story with calm parts / mix of both.
 - Two or three fragmovies they love (links). Watch them: measure cuts per minute, how often slow motion is used, how scenes are joined. Say back what you saw.
-- Screen: clean (no HUD) or game HUD; kill feed as stacked lines, as one centered line, both, or none; fonts and colors.
+- Screen: clean (no HUD) or game HUD; kill feed as stacked lines, as one centered line, both, or none; feed with weapon icons or as the game's own text ("x was killed by y's MP40."); fonts and colors.
 - Humor and captions: yes or no. Intro and outro: title card, runs through the map, cold open.
 - Effects: none / light (shake on explosions, flash on cuts) / heavy (color shifts, letterbox, speed ramps).
 
@@ -48,7 +48,7 @@ Ask in rounds of at most four questions; use a multiple-choice question tool whe
 
 **Freecams**
 - None / a few replays of the biggest frags / many.
-- Which kinds they like: rocket ride, bomb falling from above, bullet time orbit around a kill, through the victim's eyes, flying from one scene to the next, intro runs.
+- Which kinds they like: rocket ride, bomb falling from above, bullet time orbit around a kill, through the victim's eyes, flying from one scene to the next, intro runs, a camera that flies into the player's view before a frag or out of it after the last kill, a low ground camera beside a blast, a slow tilt on replay cams.
 - Rules to confirm: never through walls (glass is fine), smooth moves, no shaking.
 
 Write the answers to `brief.md` in the project folder and read it again before every round of edits.
@@ -103,7 +103,10 @@ Build the path in Python: one `[x, y, z, pitch, yaw]` per frame, eased (smoothst
 ```
 py kit/record.py path <campath.json>     # {name, demo, T0, T1, fps, frames}; 480 fps for slow motion, 960 for bullet time
 ```
-Look at a contact sheet of every cam before using it. Ideas that worked: follow the rocket then turn to the bodies; sit in the column a bomb falls through; orbit 180 degrees around a kill at 0.12x; stand 27 units in front of the victim's face looking at the shooter; run beside the player between two scenes. The game draws no airstrike plane, only the bombs.
+Three cams need no design: `py kit/flycams.py jobs.json` (`in` = flies along the player's own path into his eyes, `out` = leaves his eyes after the last kill, `ground` = low and side-on beside a blast). It skips a cam that would touch a wall or where the player barely moves. Use them on 8 to 10 frags, not on all. A frame is `[x, y, z, pitch, yaw, roll, fov]`: roll banks the camera in turns, a wider fov adds speed.
+Where such a cam meets the first person take, the player's own head model fills the frame: use only frames 36+ units from his eye point and cut straight to the take.
+
+Look at a contact sheet of every cam before using it (ffmpeg `select` needs `-fps_mode passthrough`, or every tile shows the same frame). Ideas that worked: follow the rocket then turn to the bodies; sit in the column a bomb falls through; orbit 180 degrees around a kill at 0.12x; stand 27 units in front of the victim's face looking at the shooter; run beside the player between two scenes. The game draws no airstrike plane, only the bombs.
 
 ## Step 5: cut on the music
 
@@ -113,7 +116,9 @@ py kit/musicmap.py <track.mp3> [bpm_low bpm_high]   # beat grid, bars, drops, qu
 Write the planner for THIS movie (see `examples/testi_bot_tier/fmv2.py` and `fm35.py` for one way: shots warped so kills land on beats, cuts on beats, ffmpeg segments joined at the end). What held up:
 - Fast frags on loud parts, replay cams and long shots on calm parts. Single big blasts on the drops.
 - One even speed between two hits. No speed ramp per hit.
-- Never stretch game sound in slow motion; never duck the music on every hit. It stutters.
+- Game sound in slow motion: on bullet frags stretch it with the picture (`atempo`, chained for under 0.5x), so every hit sound stays on its frame. On blasts (panzer, grenades, airstrike, mines) never stretch it: play the first half of the real sound at the start of the slow piece, the second half at the end, quiet in between.
+- A slow piece must never play source sound past its own end: the next piece plays that again and one hit sounds twice.
+- Never cut game sound into pieces per hit and never duck the music on every hit. It stutters.
 - Shake only on explosions and on the kill that ends a spree. Not on every kill.
 - Slow motion is a spice: less on spam frags.
 - After every change check that the music ends with the movie (2 to 6 s of end card).
@@ -121,13 +126,15 @@ Write the planner for THIS movie (see `examples/testi_bot_tier/fmv2.py` and `fm3
 - Numbers that held up: run-up before the first kill 1.5 s at most; gaps over 3 s inside a frag get sped up; kill feed readable 1.2 s after the last kill; footage between two kills stretched 0.8x to 1.25x to hit the beat; game sound 0.95, music 0.6 (hit sounds must stay audible).
 - Never sync to a quiet intro: start the track at its build or drop. Leave a track at the end of a phrase with a two bar fade, never mid phrase.
 - Trim every rendered segment to its planned frame count, or the picture creeps off the music over minutes.
-- Kill feed: `killfeed.lines(demo, t0, t1, names)` draws the png lines (see `rawreel.py` for how to overlay them). Only the user's own kills, weapon icon from the game pak, names in their game colours as worn at the moment of the kill. Several kills in one blast: no name pop-ups in the middle.
+- Join with `kit/join.py`, not with `ffmpeg -f concat -c copy` on segments that carry sound: that shifts the picture 1.7 ms per cut against the music (0.28 s after 170 cuts) and leaves a 21 ms hole in the sound at every cut. `join.py` joins the picture alone and rebuilds the game sound as one track; mix the music over that.
+- A slow tilt (2 to 3 degrees of roll, slightly zoomed in) makes a replay cam feel less static. Not on shots with captions or arrows.
+- Kill feed: `killfeed.lines(demo, t0, t1, names, style)` draws the png lines (`style='text'` for the game's own kill message, `'icon'` for weapon icons) (see `rawreel.py` for how to overlay them). Only the user's own kills, weapon icon from the game pak, names in their game colours as worn at the moment of the kill. Several kills in one blast: no name pop-ups in the middle.
 - Camera paths from a player's raw track shake: smooth them (gaussian) and keep a set distance.
 - Not every gap between scenes needs a bridge cam. Pace first.
 
 ## Step 6: check before you show
 
-Every render: no frozen scenes (compare frames one second apart), picture against plan drift under 0.1 s, length matches the plan, audio present. Look at stills of every new scene. Say plainly what you did not check (for example: you cannot hear the mix).
+Every render: no frozen scenes (compare frames one second apart), picture against plan drift under 0.1 s, length matches the plan, picture and sound streams equally long, audio present. Look at stills of every new scene. Say plainly what you did not check (for example: you cannot hear the mix).
 
 ## Do not
 
