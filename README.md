@@ -16,6 +16,7 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 | `kit/entities.py` | Positions of players, rockets, grenades and bombs from a demo: raw material for freecams |
 | `kit/names.py` | Looks up who really played each match on gibhub.gg, for the names in the kill feed |
 | `kit/bspnav.py` | Reads the map; tells whether a camera position is inside a wall |
+| `kit/unskin.py` | Switches off a skin pak (christmas snow and the like) while the demo keeps playing |
 | `kit/musicmap.py` | Beat grid, bars, drops and quiet parts of a track |
 | `kit/demoparse.py` | .dm_84 demo parser (Python port of the ET: Legacy network code) |
 | `cfg/fragmovie.cfg` | Clean high quality look for recording (no HUD, no voice chat) |

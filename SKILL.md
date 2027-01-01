@@ -56,9 +56,13 @@ Write the answers to `brief.md` in the project folder and read it again before e
 ## Step 2: find frags
 
 ```
-py kit/scan.py 6                     # once; resumable; about 0.13 s per demo
-py kit/find.py --min-kills 3 --gap 5 # candidates.json + table; flags follow the interview
+py kit/scan.py 4                                    # once; resumable; the number is parallel workers (use 2 if memory runs out)
+py kit/find.py --min-kills 3 --gap 5 --private-only # candidates.json + table; flags follow the interview
 ```
+`find.py` is a coarse net. Agree real thresholds with the user and filter further yourself; one set that worked as a start:
+2 kills in 4 s with 5+ headshots; 3 kills in 6 s with 3+ headshots; 4 kills in 12 s with 2+ headshots; explosives: 3 in one blast or 4+ in 15 s; a single pistol kill with 3 pistol headshots; headshot spree = 7+ headshots and 4+ kills in one life.
+Ask about the frags the rules miss (pistol combos, a frag they remember): look those up by map and date. Inside a long frag, cut dead time over 5 s (keep 2 s before and 1 s after each kill).
+
 Show the table. The user's yes covers only the frags they name. Keep the cut in `cut.json` (same fields as candidates). Keep a `RECORDED.md` with what is recorded and what is not.
 
 ## Step 2b: names in the kill feed
@@ -80,6 +84,11 @@ py kit/record.py pov <name> <YYYY-MM/demo-name> <start_ms> <seconds>   # start 3
 - The first frame of every take is the limbo map: start shots a few ms after the take starts.
 - An `ERROR:` in the result usually means a missing map or an older mod pak. Find the pak in the user's own folders or on the server the demo names. A mod pak carries game code: never take one from an unknown mirror.
 - Footage is footage. Never re-record a take because the edit timing moved; fit it by speed.
+- A take stops at 2 GB (about 45 s at 240 fps): for a longer frag record a second take that starts 3 s before the end of the first and join them.
+- Leave 2.5 s or more after the last kill; frags that stop on the kill feel cut off.
+- Snow on the floor or odd models = a skin pak the server ran: `py kit/unskin.py <pak>` switches it off and the demo still plays.
+- The recording config draws no HUD at all (`cg_draw2D 0`, works for demos of every server version). Crosshair and kill feed are drawn in the edit.
+- Before the edit, offer a raw reel: all takes in a row with frag id and names burned in. Picking is easier on video than on a table.
 
 ## Step 4: freecams
 
@@ -105,6 +114,12 @@ Write the planner for THIS movie (see `examples/testi_bot_tier/fmv2.py` and `fm3
 - Slow motion is a spice: less on spam frags.
 - After every change check that the music ends with the movie (2 to 6 s of end card).
 - Always render a 30 s test clip before the full movie.
+- Numbers that held up: run-up before the first kill 1.5 s at most; gaps over 3 s inside a frag get sped up; kill feed readable 1.2 s after the last kill; footage between two kills stretched 0.8x to 1.25x to hit the beat; game sound 0.95, music 0.6 (hit sounds must stay audible).
+- Never sync to a quiet intro: start the track at its build or drop. Leave a track at the end of a phrase with a two bar fade, never mid phrase.
+- Trim every rendered segment to its planned frame count, or the picture creeps off the music over minutes.
+- Kill feed: only the user's own kills, weapon icon from the game pak, names in their game colours as worn at the moment of the kill. Several kills in one blast: no name pop-ups in the middle.
+- Camera paths from a player's raw track shake: smooth them (gaussian) and keep a set distance.
+- Not every gap between scenes needs a bridge cam. Pace first.
 
 ## Step 6: check before you show
 

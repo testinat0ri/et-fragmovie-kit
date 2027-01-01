@@ -1,5 +1,5 @@
 """find.py: frag candidates from the scan cache: runs of your own kills with at most --gap seconds between two kills.
-usage: py find.py [--min-kills 3] [--gap 5] [--min-hs 0] [--weapons "luger|colt"]   ->  <work>/candidates.json + a table
+usage: py find.py [--min-kills 3] [--gap 5] [--min-hs 0] [--weapons "luger|colt"] [--private-only]   ->  <work>/candidates.json + a table
        py find.py --selftest"""
 import argparse, glob, json, os, re
 
@@ -12,7 +12,7 @@ def groups(kills, gap_ms):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--min-kills', type=int, default=3); ap.add_argument('--gap', type=float, default=5); ap.add_argument('--min-hs', type=int, default=0)
-    ap.add_argument('--weapons', default=''); ap.add_argument('--selftest', action='store_true'); a = ap.parse_args()
+    ap.add_argument('--weapons', default=''); ap.add_argument('--private-only', action='store_true', help='password servers only (matches, gathers): no public server frags'); ap.add_argument('--selftest', action='store_true'); a = ap.parse_args()
     if a.selftest:
         g = groups([{'serverTimeMs': t} for t in (9000, 1000, 2000, 20000)], 5000)
         assert [[k['serverTimeMs'] for k in x] for x in g] == [[1000, 2000], [9000], [20000]], g
@@ -21,7 +21,7 @@ if __name__ == '__main__':
     rows = []
     for f in glob.glob(os.path.join(WORK, 'cache', '*.json')):
         d = json.load(open(f, encoding='utf-8'))
-        if 'error' in d: continue
+        if 'error' in d or (a.private_only and (d.get('si') or {}).get('g_needpass') != '1'): continue
         pov = d['pov']; mine = [k for k in d['kills'] if k['attacker'] == pov and k['target'] != pov and not k.get('teamKill') and not k.get('suicide')]
         for g in groups(mine, a.gap * 1000):
             t0, t1 = g[0]['serverTimeMs'], g[-1]['serverTimeMs']; hs = sum(1 for h in d.get('hs', []) if t0 - a.gap * 1000 <= h['t'] <= t1)
