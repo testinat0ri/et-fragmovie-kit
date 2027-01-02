@@ -16,6 +16,16 @@ ICON = {'Thompson': 'thompson', 'MP40': 'MP40', 'Luger': 'luger', 'Colt': 'colt'
 CT = [(0,0,0),(1,0,0),(0,1,0),(1,1,0),(0,0,1),(0,1,1),(1,0,1),(1,1,1),(1,.5,0),(.5,.5,.5),(.75,.75,.75),(.75,.75,.75),(0,.5,0),(.5,.5,0),(0,0,.5),(.5,0,0),
       (.5,.25,0),(1,.6,.1),(0,.5,.5),(.5,0,.5),(0,.5,1),(.5,0,1),(.2,.6,.8),(.8,1,.8),(0,.4,.2),(1,0,.2),(.7,.1,.1),(.6,.2,0),(.8,.6,.2),(.6,.6,.2),(1,1,.75),(1,1,.5)]   # ET colour codes ^0..^O
 WHITE = (255, 255, 255); GREY = (170, 170, 170)
+# kill messages exactly as the game writes them (ET: Legacy bg_misc.c modTable): weapon name from the demo scan -> (verb, what follows the killer's name)
+_K = 'was killed by'
+OBIT = {'MP40': (_K, "'s MP 40"), 'Thompson': (_K, "'s Thompson"), 'Sten': (_K, "'s Sten"), 'MP34': (_K, "'s MP 34"), 'Luger': (_K, "'s Luger 9mm"), 'Colt': (_K, "'s .45ACP 1911"), 'Silenced Colt': (_K, "'s .45ACP 1911"),
+        'Silenced Luger': (_K, "'s Luger 9mm"), 'Akimbo Colt': (_K, "'s Akimbo .45ACP 1911s"), 'Akimbo Silenced Colt': (_K, "'s Akimbo .45ACP 1911s"), 'Akimbo Luger': (_K, "'s Akimbo Luger 9mms"), 'Akimbo Silenced Luger': (_K, "'s Akimbo Luger 9mms"),
+        'Carbine': (_K, "'s Garand"), 'Garand': (_K, "'s Garand"), 'Kar98': (_K, "'s K43"), 'K43': (_K, "'s K43"), 'Scoped Garand': ('was silenced by', "'s Garand"), 'Scoped K43': ('was silenced by', "'s K43"),
+        'FG42': (_K, "'s FG 42"), 'Scoped FG42': ('was sniped by', "'s FG 42"), 'GPG40': (_K, "'s rifle grenade"), 'M7': (_K, "'s rifle grenade"), 'Axis Grenade': ('was exploded by', "'s grenade"), 'Allied Grenade': ('was exploded by', "'s grenade"),
+        'Panzerfaust': ('was blasted by', "'s Panzerfaust"), 'Bazooka': ('was blasted by', "'s Bazooka"), 'Airstrike Marker': ('was blasted by', "'s support fire"), 'Binoculars': ('was shelled by', "'s artillery support"),
+        'Landmine': ('failed to spot', "'s Landmine"), 'Mobile MG42': ('was mown down by', "'s Mobile MG 42"), 'Mobile Browning': ('was mown down by', "'s Mobile Browning"), 'Axis Mortar': ('never saw', "'s mortar round coming"),
+        'Allied Mortar': ('never saw', "'s mortar round coming"), 'Flamethrower': ('was cooked by', "'s flamethrower"), 'Dynamite': ('was blasted by', "'s dynamite"), 'Satchel Charge': ('was blasted by', "'s Satchel Charge"),
+        'Knife': ('was stabbed by', "'s knife"), 'Kabar': ('was stabbed by', '')}
 
 def vis(col):
     """ET colour as shown without an outline: black becomes light grey, dark colours are lifted until readable"""
@@ -97,7 +107,7 @@ def named(worn, n):
 def lines(demo, t0, t1, names=None, style='icon'):
     """your kills between t0 and t1 (server ms). names: one name per kill to show instead of the worn one (may hold ^ colour codes).
     Look: clan tag in its game colours, nick white, no outline.
-    style 'icon': you, weapon icon, victim. style 'text': the game's own message, "victim was killed by you's MP40." and "You killed victim" in the middle."""
+    style 'icon': you, weapon icon, victim. style 'text': the game's own message word for word ("victim was killed by you's MP 40", "... was blasted by you's support fire") and "You killed victim" in the middle."""
     d = entry(demo); pov = d['pov']; base = os.path.basename(demo.replace('\\', '/')).rsplit('.', 1)[0]
     kills = sorted([k for k in d['kills'] if k['attacker'] == pov and k['target'] != pov and not k.get('teamKill') and t0 - 50 <= k['serverTimeMs'] <= t1 + 50], key=lambda k: k['serverTimeMs'])
     if not names or len(names) != len(kills): names = [k['targetName'].strip() for k in kills]
@@ -115,17 +125,18 @@ def lines(demo, t0, t1, names=None, style='icon'):
         ic = icon(k['weaponName']) or [(c, GREY) for c in ' [%s] ' % k['weaponName']]
         p = os.path.join(CL, '_k_%s_%d_%d.png' % (base, t0, i)); q = os.path.join(CL, '_m_%s_%d_%d.png' % (base, t0, i)); txt = lambda s: [(c, WHITE) for c in s]
         if style == 'text':
-            wn = {'Airstrike Marker': 'air strike', 'Binoculars': 'artillery', 'None': ''}.get(k['weaponName'], k['weaponName'])
-            W = draw([rs, txt(' was killed by '), me, txt(("'s " + wn if wn else '') + '.')], p); Wm = draw([txt('You killed '), rs], q)
+            ob = OBIT.get(k['weaponName'], (_K, '')); W = draw([rs, txt(' %s ' % ob[0]), me, txt(ob[1])], p); Wm = draw([txt('You killed '), rs], q)
         else: W = draw([me, ic, rs], p); Wm = draw([rs], q)
         out.append({'t': t, 'png': p, 'W': W, 'mid': q, 'Wm': Wm, 'name': nm.strip(), 'w': k['weaponName']})
     return out
 
 def crosshair():
     """small white dot, to overlay at 952:532 on 1920x1080 first person footage"""
-    p = os.path.join(CL, '_xh.png'); xh = Image.new('RGBA', (16, 16), (0, 0, 0, 0)); ImageDraw.Draw(xh).ellipse((5, 5, 10, 10), fill=(255, 255, 255, 235)); xh.save(p); return p
+    p = os.path.join(CL, '_xh.png'); a = Image.new('L', (128, 128), 0); ImageDraw.Draw(a).ellipse((40, 40, 87, 87), fill=235)   # drawn 8x too big and scaled down: a 6 px dot drawn directly comes out square
+    xh = Image.new('RGBA', (16, 16), (255, 255, 255, 0)); xh.putalpha(a.resize((16, 16), Image.LANCZOS)); xh.save(p); return p
 
 if __name__ == '__main__':
+    assert OBIT['M7'][1] == "'s rifle grenade" and OBIT['Airstrike Marker'] == ('was blasted by', "'s support fire")
     assert [c for c, _ in runs('^1ab^7c')] == ['a', 'b', 'c'] and runs('^1a')[0][1] == (255, 0, 0) and vis((0, 0, 0)) == (190, 190, 190)
     if len(sys.argv) == 4: print(json.dumps(lines(sys.argv[1], int(sys.argv[2]), int(sys.argv[3])), indent=1))
     else: print(__doc__)

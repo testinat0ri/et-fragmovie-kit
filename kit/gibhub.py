@@ -44,9 +44,9 @@ def frag(h, m):
     pl = {p['player_id']: p for p in (rnd.get('alpha') or []) + (rnd.get('beta') or [])}; me = pl.get(h['player_id']) or {}
     srv = lambda e: round((h.get('demo') or {}).get('seconds', 0) * 1000) + e['at_ms'] - h['at_ms']   # ms from the start of the match demo; fetch() turns it into server time
     dm = next((d for x in m.get('maps') or [] for d in x.get('demos') or [] if (h.get('demo') or {}).get('name', '#') in d['url']), None)
-    w = ', '.join(dict.fromkeys(e['weapon'] for e in ks)); hs = sum(e['kind'] == 'headshot' for e in ev); span = (srv(ks[-1]) - srv(ks[0])) / 1000
+    w = ', '.join(dict.fromkeys(e.get('weapon') or '?' for e in ks)); hs = sum(e['kind'] == 'headshot' for e in ev); span = (srv(ks[-1]) - srv(ks[0])) / 1000
     return dict(map=h['map'], rel0=srv(ev[0]), rel1=srv(ks[-1]), kills=len(ks), hs=hs, span=span, weapons=w, rule=h.get('rule'), caption=h.get('caption'),
-                victims=', '.join(clean((pl.get(e['victim_id']) or {}).get('player_name')) or '?' for e in ks), pov_name=clean(me.get('player_name')), slot=me.get('slot'),
+                victims=', '.join(clean((pl.get(e.get('victim_id')) or {}).get('player_name')) or '?' for e in ks), pov_name=clean(me.get('player_name')), slot=me.get('slot'),
                 date=(m.get('start_time') or '')[:10], channel=m.get('channel_name'), match=m['match_id'], tv_url=dm and dm['url'], score=round(score(len(ks), hs, span, w), 1), demo='')
 
 def frags(pid, since, min_kills, min_hs, every):
