@@ -10,6 +10,8 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 | Path | What |
 |---|---|
 | `SKILL.md` | The playbook the agent follows: interview, pipeline, rules that were learned the hard way |
+| `kit/setup.py` | First step: finds the game, demos and tools, writes the config, tells which frag sources are open |
+| `kit/gibhub.py` | Frags without demos of your own: a player's highlights from gibhub.gg, match demo turned into that player's view |
 | `kit/scan.py` | Reads every demo once (via ETL Frag Finder) into a cache of your kills and headshots |
 | `kit/find.py` | Lists frag candidates from the cache: `--min-kills`, `--gap`, `--min-hs`, `--weapons` |
 | `kit/record.py` | Records first person clips and freecam paths with a second, hidden game instance |
@@ -25,6 +27,7 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 | `kit/unskin.py` | Switches off a skin pak (christmas snow and the like) while the demo keeps playing |
 | `kit/musicmap.py` | Beat grid, bars, drops and quiet parts of a track |
 | `kit/demoparse.py` | .dm_84 demo parser (Python port of the ET: Legacy network code) |
+| `bin/` | `UDT_converter.exe`, `UDT_json.exe`: demo tools built from [Oksii/uberdemotools](https://github.com/Oksii/uberdemotools) (`tools/build_udt.bat` rebuilds them) |
 | `cfg/fragmovie.cfg` | Clean high quality look for recording (no HUD, no voice chat) |
 | `examples/testi_bot_tier/` | Planner and renderer of one finished movie. Paths are hardcoded; read it, do not run it |
 
@@ -33,7 +36,7 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 - Windows, ET: Legacy, your demos (`.dm_84`)
 - ffmpeg and ffprobe on PATH
 - Python 3.12: `pip install librosa pillow numpy`
-- ETL Frag Finder command line tool (`etl-frag-cli.exe`, shared in the ET: Legacy community)
+- Optional: ETL Frag Finder command line tool (`etl-frag-cli.exe`, shared in the ET: Legacy community). Without it the scan of your own demos finds kills only and misses about 1 in 10
 - An AI coding agent that runs commands on your own PC and can look at images:
 
 | Agent | Works |
@@ -49,7 +52,9 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 ```
 git clone <this repo> %USERPROFILE%\.claude\skills\fragmovie
 ```
-Make a project folder, copy `fragmovie.example.json` into it as `fragmovie.json`, fill in your paths, open Claude Code there and say: "make me a fragmovie".
+Open Claude Code in an empty folder and say: "make me a fragmovie, my nick is <your nick>". The agent sets everything up, asks about style and music and shows you your frags.
+
+Two sources of frags: your own demos on this PC, or the match demos gibhub.gg keeps of recent gathers and cups (no demos of your own needed).
 
 ## What to expect
 
@@ -67,4 +72,4 @@ Make a project folder, copy `fragmovie.example.json` into it as `fragmovie.json`
 
 ## License
 
-GPL-3.0. `kit/demoparse.py` is a port of, and `kit/etlsrc/` is copied from, [ET: Legacy](https://www.etlegacy.com) (GPL-3.0).
+GPL-3.0. `bin/*.exe` are built from UberDemoTools (GPL, source linked above). `kit/demoparse.py` is a port of, and `kit/etlsrc/` is copied from, [ET: Legacy](https://www.etlegacy.com) (GPL-3.0).

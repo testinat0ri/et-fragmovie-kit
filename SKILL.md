@@ -7,19 +7,36 @@ description: Build an Enemy Territory (ET: Legacy) fragmovie from the user's own
 
 You are the editor. The user is the director. Your job is a movie that looks like THEIR taste, not a copy of the example in `examples/`.
 
+## The user may know nothing about computers
+
+A typical start is one sentence: "use this repo, my nick is X". From there you do everything. The user only answers questions and gives feedback.
+- Never show a command, a path or a file name unless they ask. Say what you are doing in plain words ("reading your demos, 3 minutes").
+- Never ask them to install, edit or run something you can do yourself. Ask before you install a program on their PC, in one sentence.
+- Ask with multiple choice where you can. Show frags as a short numbered table, not as json.
+- While a long step runs (scan, recording, render), go on with the next questions.
+
 ## How it works (tell the user this first, in your own words)
 
-1. **Scan**: every demo is read once; all the user's kills and headshots go into a cache.
+1. **Scan**: every demo is read once; all the user's kills and headshots go into a cache. No demos? Recent gathers and cups are on gibhub.gg and can be used instead.
 2. **Pick**: you list candidate frags (multikills, headshot sprees, whatever they asked for); the user picks.
 3. **Record**: a second, hidden game instance plays each demo and writes raw video (240 fps first person). The user can keep playing meanwhile.
 4. **Freecams**: you read positions of players, rockets and bombs from the demo, design a camera path, check it against the map so it never passes through a wall, and record it.
 5. **Cut**: you measure the beat grid of the music, place cuts and kills on beats, big hits on drops, and render with ffmpeg.
 6. **Review**: short test clip first, then the whole movie, then rounds of feedback.
 
-## Step 0: setup check
+## Step 0: setup (you do this, not the user)
 
-Needs Windows, ET: Legacy, ffmpeg + ffprobe on PATH, Python 3.12 with `librosa pillow numpy`, and the ETL Frag Finder command line tool (`etl-frag-cli.exe`).
-Copy `fragmovie.example.json` to `fragmovie.json` in the user's project folder and fill in the paths. Run every tool from that folder with `PYTHONPATH=<skill>/kit`.
+Make a project folder for the movie and run in it:
+```
+py kit/setup.py <nick>      # finds the game, the demos and the tools, writes fragmovie.json, prints SOURCES and TO DO
+```
+Work through TO DO yourself (ffmpeg, python modules, a missing game path: ask where the game is). Run every tool from the project folder with `PYTHONPATH=<skill>/kit`.
+
+Then settle where the frags come from. `setup.py` prints both sources:
+- **local**: the user's own demos on this PC. Best picture, all of their history, needs the demos.
+- **gibhub**: gibhub.gg keeps a whole-match demo of recent gathers and cups. No demos of your own needed; works for any player's nick. Only matches gibhub kept a demo of.
+If both are open, ask which (or both). For gibhub, show the players that match the nick and let the user say which one is theirs.
+Start the frag search (Step 2) right away in the background and do the interview while it runs.
 
 ## Step 1: interview (before touching anything)
 
@@ -55,6 +72,8 @@ Write the answers to `brief.md` in the project folder and read it again before e
 
 ## Step 2: find frags
 
+### Source: local demos
+
 ```
 py kit/scan.py 4                                    # once; resumable; the number is parallel workers (use 2 if memory runs out)
 py kit/find.py --min-kills 3 --gap 5 --private-only # candidates.json + table; flags follow the interview
@@ -62,6 +81,19 @@ py kit/find.py --min-kills 3 --gap 5 --private-only # candidates.json + table; f
 `find.py` is a coarse net. Agree real thresholds with the user and filter further yourself; one set that worked as a start:
 2 kills in 4 s with 5+ headshots; 3 kills in 6 s with 3+ headshots; 4 kills in 12 s with 2+ headshots; explosives: 3 in one blast or 4+ in 15 s; a single pistol kill with 3 pistol headshots; headshot spree = 7+ headshots and 4+ kills in one life.
 Ask about the frags the rules miss (pistol combos, a frag they remember): look those up by map and date. Inside a long frag, cut dead time over 5 s (keep 2 s before and 1 s after each kill).
+
+### Source: gibhub
+
+```
+py kit/gibhub.py frags <nick or player_id> --min-kills 2 [--since 2026-06-01]   # candidates.json + table, best first (gibhub's own highlights: multikills, headshot runs, pistol frags)
+py kit/gibhub.py fetch cut.json                                                # after the user picked: downloads each match demo, turns it into a demo from the player's view, fills in demo, t0, t1
+```
+After `fetch` a gibhub frag is an ordinary frag: record it, draw its kill feed, fly cams on it like any other. `fetch` prints CHECK when the kills in the demo do not match the highlight: look at that frag before using it.
+The same match demo holds every player: `fetch` with another `slot` gives a teammate's or a victim's real view of the same frag.
+Headshots are only counted in gibhub's headshot highlights; a "4 kills" row with 0 hs means not counted, not none.
+A movie of somebody else's frags is their play: ask them before it is published.
+
+### Both sources
 
 Show the table. The user's yes covers only the frags they name. Keep the cut in `cut.json` (same fields as candidates). Keep a `RECORDED.md` with what is recorded and what is not.
 
