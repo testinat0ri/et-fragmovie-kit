@@ -26,11 +26,18 @@ A typical start is one sentence: "use this repo, my nick is X". From there you d
 
 ## Step 0: setup (you do this, not the user)
 
-Make a project folder for the movie and run in it:
+Three commands, in this order. Do not start the interview's long jobs before the third one says ALL GOOD.
 ```
-py kit/setup.py <nick>      # finds the game, the demos and the tools, writes fragmovie.json, prints SOURCES and TO DO
+powershell -ExecutionPolicy Bypass -File install.ps1   # once per PC: adds Python 3.12, ffmpeg and the Python modules when missing (ask the user first: "I need to install two free programs, ok?")
+<python> kit/setup.py <nick>                          # in a new project folder: finds the game, the demos and the tools, writes fragmovie.json, prints SOURCES and TO DO
+<python> kit/selftest.py                              # two minutes: reads a demo, records 2 seconds in the hidden game, checks the picture. Every line is PASS or FAIL with the fix
 ```
-Work through TO DO yourself (ffmpeg, python modules, a missing game path: ask where the game is). Run every tool from the project folder with `PYTHONPATH=<skill>/kit`.
+- `<python>` is the command the last line of `install.ps1` prints (for example `py -3.12`). Use it for every kit tool: a newer Python on the same PC may lack the modules.
+- No git on the PC? Download the repository as a zip from its GitHub page ("Code", "Download ZIP") and unpack it. No GitHub account is needed.
+- Work through TO DO and every FAIL yourself; ask the user only for what you cannot find (where the game is installed).
+- `selftest.py` names demos that did NOT record (a server on an old or custom game version, a map that is gone). Leave demos of those servers out of the candidates, and tell the user in one sentence why.
+- Look at the picture `selftest.py` saved: it must show the game, first person, no menu.
+Run every tool from the project folder with `PYTHONPATH=<skill>/kit`.
 
 Then settle where the frags come from. `setup.py` prints both sources:
 - **local**: the user's own demos on this PC. Best picture, all of their history, needs the demos.

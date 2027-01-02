@@ -11,6 +11,8 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 |---|---|
 | `SKILL.md` | The playbook the agent follows: interview, pipeline, rules that were learned the hard way |
 | `kit/setup.py` | First step: finds the game, demos and tools, writes the config, tells which frag sources are open |
+| `install.ps1` | Adds Python, ffmpeg and the Python modules when missing |
+| `kit/selftest.py` | Two-minute proof that the whole chain works on this PC, before any long job |
 | `kit/gibhub.py` | Frags without demos of your own: a player's highlights from gibhub.gg, match demo turned into that player's view |
 | `kit/scan.py` | Reads every demo once (via ETL Frag Finder) into a cache of your kills and headshots |
 | `kit/find.py` | Lists frag candidates from the cache: `--min-kills`, `--gap`, `--min-hs`, `--weapons` |
@@ -33,10 +35,7 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 
 ## Requirements
 
-- Windows, ET: Legacy, your demos (`.dm_84`)
-- ffmpeg and ffprobe on PATH
-- Python 3.12: `pip install librosa pillow numpy`
-- Optional: ETL Frag Finder command line tool (`etl-frag-cli.exe`, shared in the ET: Legacy community). Without it the scan of your own demos finds kills only and misses about 1 in 10
+- Windows and ET: Legacy
 - An AI coding agent that runs commands on your own PC and can look at images:
 
 | Agent | Works |
@@ -45,7 +44,22 @@ Made while building the fragmovie "Testi - Bot tier". The kit is the reusable pa
 | OpenAI Codex, local (reads `AGENTS.md`) | should work, not tested |
 | Claude Code on the web, Codex cloud | no: they cannot reach your game |
 | Plain Claude or ChatGPT chat | no: they cannot start the game or record |
+
 - Disk: raw video is about 90 MB per second at 240 fps. Sixty frags is 100 GB or more.
+- Frags: your own demos (`.dm_84`), or matches gibhub.gg kept a demo of
+- Everything else (Python 3.12, ffmpeg, the Python modules) is added by `install.ps1` when missing
+- Optional: ETL Frag Finder command line tool (`etl-frag-cli.exe`) for headshot counts from your own demos
+
+No GitHub account and no git needed: "Code", "Download ZIP" on this page works too.
+
+## Does it work on my PC?
+
+```
+powershell -ExecutionPolicy Bypass -File install.ps1     # installs what is missing, checks the tools
+py -3.12 kit/setup.py <your nick>                        # in a new, empty project folder
+py -3.12 kit/selftest.py                                 # reads a demo, records 2 seconds in a hidden game window, checks the picture
+```
+Every line is PASS or FAIL with what to do about it. The agent runs these for you; they are here so you can see what happens.
 
 ## Install
 
